@@ -180,7 +180,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenModal, activeTab, setActiv
                 24x7 HELPLINE
               </div>
               <div className="text-xs sm:text-sm font-extrabold text-amber-200 tracking-tight">
-                1800 123 4567
+                0870 4210820
               </div>
             </div>
           </button>

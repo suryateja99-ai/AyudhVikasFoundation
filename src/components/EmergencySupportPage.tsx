@@ -101,11 +101,11 @@ export const EmergencySupportPage: React.FC<EmergencySupportPageProps> = ({
               Call 0870 4210820
             </a>
             <a
-              href="tel:18001234567"
+              href="tel:108"
               className="bg-slate-900 text-white font-black text-sm px-5 py-3 rounded-xl hover:bg-slate-800 transition-all flex items-center gap-2"
             >
               <PhoneCall className="w-4 h-4" />
-              Toll Free 1800 123 4567
+              Govt. Ambulance 108
             </a>
             <a
               href="https://wa.me/919000045073"

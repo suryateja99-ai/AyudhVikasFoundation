@@ -162,7 +162,7 @@ export const Modals: React.FC<ModalsProps> = ({
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       <label className="block font-bold text-slate-700 mb-1">Mobile Number *</label>
-                      <input name="mobileNumber" required type="tel" placeholder="10-digit mobile" className="w-full p-2.5 border border-slate-300 rounded focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+                      <input name="mobileNumber" required type="tel" inputMode="numeric" maxLength={10} pattern="[6-9][0-9]{9}" title="Enter a valid 10-digit Indian mobile number" placeholder="10-digit mobile" className="w-full p-2.5 border border-slate-300 rounded focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
                     </div>
                     <div>
                       <label className="block font-bold text-slate-700 mb-1">Age *</label>
@@ -206,7 +206,7 @@ export const Modals: React.FC<ModalsProps> = ({
                     </div>
                     <div>
                       <label className="block font-bold text-slate-700 mb-1">Mobile Number *</label>
-                      <input name="phone" required type="tel" placeholder="10-digit mobile" className="w-full p-2.5 border border-slate-300 rounded focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+                      <input name="phone" required type="tel" inputMode="numeric" maxLength={10} pattern="[6-9][0-9]{9}" title="Enter a valid 10-digit Indian mobile number" placeholder="10-digit mobile" className="w-full p-2.5 border border-slate-300 rounded focus:ring-2 focus:ring-blue-500 focus:outline-none" />
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
@@ -241,7 +241,7 @@ export const Modals: React.FC<ModalsProps> = ({
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       <label className="block font-bold text-slate-700 mb-1">Phone Number *</label>
-                      <input name="phone" required type="tel" placeholder="10-digit mobile" className="w-full p-2.5 border border-slate-300 rounded focus:ring-2 focus:ring-amber-500 focus:outline-none" />
+                      <input name="phone" required type="tel" inputMode="numeric" maxLength={10} pattern="[6-9][0-9]{9}" title="Enter a valid 10-digit Indian mobile number" placeholder="10-digit mobile" className="w-full p-2.5 border border-slate-300 rounded focus:ring-2 focus:ring-amber-500 focus:outline-none" />
                     </div>
                     <div>
                       <label className="block font-bold text-slate-700 mb-1">Family Members Count</label>
@@ -263,7 +263,7 @@ export const Modals: React.FC<ModalsProps> = ({
                 <form onSubmit={(e) => handleSubmit(e, 'Emergency Helpline Request')} className="space-y-3 text-xs">
                   <div className="bg-red-50 p-3 rounded-lg border border-red-200 text-red-900 font-bold text-xs flex items-center gap-2">
                     <PhoneCall className="w-5 h-5 text-red-600 animate-pulse shrink-0" />
-                    <span>For immediate medical emergency call 1800 123 4567 or 0870 4210820 right away!</span>
+                    <span>For immediate medical emergency call 108 or 0870 4210820 right away!</span>
                   </div>
                   <div>
                     <label className="block font-bold text-slate-700 mb-1">Caller / Patient Name *</label>
@@ -271,7 +271,7 @@ export const Modals: React.FC<ModalsProps> = ({
                   </div>
                   <div>
                     <label className="block font-bold text-slate-700 mb-1">Mobile Number (Immediate Callback) *</label>
-                    <input name="phone" required type="tel" placeholder="10-digit phone" className="w-full p-2.5 border border-slate-300 rounded focus:ring-2 focus:ring-red-500 focus:outline-none" />
+                    <input name="phone" required type="tel" inputMode="numeric" maxLength={10} pattern="[6-9][0-9]{9}" title="Enter a valid 10-digit Indian mobile number" placeholder="10-digit phone" className="w-full p-2.5 border border-slate-300 rounded focus:ring-2 focus:ring-red-500 focus:outline-none" />
                   </div>
                   <div>
                     <label className="block font-bold text-slate-700 mb-1">Current Emergency Location / District *</label>
@@ -292,7 +292,7 @@ export const Modals: React.FC<ModalsProps> = ({
                   </div>
                   <div>
                     <label className="block font-bold text-slate-700 mb-1">Mobile Number *</label>
-                    <input name="phone" required type="tel" placeholder="10-digit mobile" className="w-full p-2.5 border border-slate-300 rounded focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+                    <input name="phone" required type="tel" inputMode="numeric" maxLength={10} pattern="[6-9][0-9]{9}" title="Enter a valid 10-digit Indian mobile number" placeholder="10-digit mobile" className="w-full p-2.5 border border-slate-300 rounded focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
                   </div>
                   <div>
                     <label className="block font-bold text-slate-700 mb-1">Query / Service Needed</label>
@@ -329,7 +329,7 @@ export const Modals: React.FC<ModalsProps> = ({
                     </div>
                     <div>
                       <label className="block font-bold text-slate-700 mb-1">Phone Number *</label>
-                      <input name="phone" required type="tel" placeholder="Mobile" className="w-full p-2.5 border border-slate-300 rounded focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+                      <input name="phone" required type="tel" inputMode="numeric" maxLength={10} pattern="[6-9][0-9]{9}" title="Enter a valid 10-digit Indian mobile number" placeholder="Mobile" className="w-full p-2.5 border border-slate-300 rounded focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
                     </div>
                   </div>
                   <button type="submit" className="w-full bg-[#008a00] hover:bg-[#007000] text-white font-black text-xs uppercase py-3 rounded-lg shadow-md cursor-pointer transition-colors mt-2">
@@ -359,7 +359,7 @@ export const Modals: React.FC<ModalsProps> = ({
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       <label className="block font-bold text-slate-700 mb-1">Phone Number *</label>
-                      <input name="phone" required type="tel" placeholder="Mobile" className="w-full p-2.5 border border-slate-300 rounded focus:ring-2 focus:ring-sky-500 focus:outline-none" />
+                      <input name="phone" required type="tel" inputMode="numeric" maxLength={10} pattern="[6-9][0-9]{9}" title="Enter a valid 10-digit Indian mobile number" placeholder="Mobile" className="w-full p-2.5 border border-slate-300 rounded focus:ring-2 focus:ring-sky-500 focus:outline-none" />
                     </div>
                     <div>
                       <label className="block font-bold text-slate-700 mb-1">District *</label>
