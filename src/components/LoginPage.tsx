@@ -36,9 +36,9 @@ import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import { MOBILE_OTP_ENABLED } from '../lib/featureFlags';
 
-// Demo accounts must never be advertised on the production site. Enable only for local dev
-// or an explicit demo build (VITE_SHOW_DEMO_LOGINS=true).
-const SHOW_DEMO_LOGINS = import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_LOGINS === 'true';
+// Demo credential quick-fill is shown while the app is in development/demo phase.
+// Set VITE_SHOW_DEMO_LOGINS=false at build time to hide it before going live.
+const SHOW_DEMO_LOGINS = import.meta.env.VITE_SHOW_DEMO_LOGINS !== 'false';
 
 interface LoginPageProps {
   onBackToHome: () => void;

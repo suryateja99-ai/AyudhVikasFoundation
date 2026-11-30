@@ -66,7 +66,7 @@ NODE_VERSION=22
 ## Demo Logins (local development only)
 
 These accounts are created by the seed script **only on an empty database** and are meant for local testing.
-The login page shows the quick-fill buttons only in `npm run dev` or when `VITE_SHOW_DEMO_LOGINS=true`.
+The login page shows the quick-fill buttons by default (demo phase); build with `VITE_SHOW_DEMO_LOGINS=false` to hide them before launch.
 **If any of these accounts exist in a production database, change their passwords or delete them.**
 
 | Role | Identifier | Password |
