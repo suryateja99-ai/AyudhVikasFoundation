@@ -330,11 +330,13 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({
         note: 'Wallet top-up',
       });
       setWalletBalance(tx.balanceAfter ?? (walletBalance + addAmt));
+      setAddFundsModal(false);
+      showToast(`₹${addAmt} added to your Ayudh Vikas Wallet!`);
     } catch {
-      setWalletBalance(prev => prev + addAmt);
+      // Do not show a fake balance when the server refuses the top-up (no payment gateway yet).
+      setAddFundsModal(false);
+      showToast('Wallet top-up is not available online yet. Please contact Ayudh Vikas support.');
     }
-    setAddFundsModal(false);
-    showToast(`₹${addAmt} added to your Ayudh Vikas Wallet!`);
   };
 
   const handleCreateTicket = (e: React.FormEvent) => {

@@ -48,16 +48,16 @@ export const Footer: React.FC<FooterProps> = ({ onOpenModal, setActiveTab, onSig
             </p>
 
             <div className="flex items-center gap-2 pt-2">
-              <a href="#" className="w-7 h-7 rounded-full bg-slate-800 hover:bg-blue-600 text-white flex items-center justify-center transition-colors">
+              <a href="#" aria-label="Ayudh Vikas on Facebook" className="w-7 h-7 rounded-full bg-slate-800 hover:bg-blue-600 text-white flex items-center justify-center transition-colors">
                 <Facebook className="w-3.5 h-3.5" />
               </a>
-              <a href="#" className="w-7 h-7 rounded-full bg-slate-800 hover:bg-pink-600 text-white flex items-center justify-center transition-colors">
+              <a href="#" aria-label="Ayudh Vikas on Instagram" className="w-7 h-7 rounded-full bg-slate-800 hover:bg-pink-600 text-white flex items-center justify-center transition-colors">
                 <Instagram className="w-3.5 h-3.5" />
               </a>
-              <a href="#" className="w-7 h-7 rounded-full bg-slate-800 hover:bg-red-600 text-white flex items-center justify-center transition-colors">
+              <a href="#" aria-label="Ayudh Vikas on YouTube" className="w-7 h-7 rounded-full bg-slate-800 hover:bg-red-600 text-white flex items-center justify-center transition-colors">
                 <Youtube className="w-3.5 h-3.5" />
               </a>
-              <a href="https://wa.me/919000045073" target="_blank" rel="noreferrer" className="w-7 h-7 rounded-full bg-slate-800 hover:bg-emerald-600 text-white flex items-center justify-center transition-colors">
+              <a href="https://wa.me/919000045073" target="_blank" rel="noreferrer" aria-label="Chat with Ayudh Vikas on WhatsApp" className="w-7 h-7 rounded-full bg-slate-800 hover:bg-emerald-600 text-white flex items-center justify-center transition-colors">
                 <MessageSquare className="w-3.5 h-3.5" />
               </a>
             </div>

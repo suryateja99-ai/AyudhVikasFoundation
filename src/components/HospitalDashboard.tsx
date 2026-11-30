@@ -88,7 +88,7 @@ const defaultHospital: HospitalPartner = {
   location: 'Warangal',
   address: 'Warangal, Telangana',
   phone: '9000045073',
-  emergencyPhone: '1800 123 4567',
+  emergencyPhone: '',
   rating: 4.8,
   totalReviews: 384,
   totalBeds: 150,
@@ -693,7 +693,7 @@ export const HospitalDashboard: React.FC<HospitalDashboardProps> = ({
           <Info label="Hospital" value={currentHospital.name} />
           <Info label="District" value={currentHospital.district} />
           <Info label="Phone" value={currentHospital.phone || '9000045073'} />
-          <Info label="Emergency" value={currentHospital.emergencyPhone || '1800 123 4567'} />
+          <Info label="Emergency" value={currentHospital.emergencyPhone || 'Not provided'} />
           <Info label="Beds" value={`${currentHospital.availableBeds || 0} available / ${currentHospital.totalBeds || 0} total`} />
           <Info label="Rating" value={`${currentHospital.rating || 4.8} / 5`} />
         </div>

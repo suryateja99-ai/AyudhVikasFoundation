@@ -4,7 +4,8 @@ import { fileURLToPath } from 'url';
 import { MongoClient } from 'mongodb';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const LOCAL_FILE = path.join(__dirname, 'local-data.json');
+// LOCAL_DATA_FILE lets tests run against a throwaway store.
+const LOCAL_FILE = process.env.LOCAL_DATA_FILE || path.join(__dirname, 'local-data.json');
 const DEFAULT_DB_NAME = 'ayudh_vikas_db';
 
 const COLLECTIONS = [
@@ -266,27 +267,34 @@ export function createDb(onChange) {
   async function startWatchers() {
     if (process.env.MONGODB_WATCH === 'false') return;
     const watchNames = ['users', ...COLLECTIONS];
-    for (const name of watchNames) {
-      try {
-        const stream = collection(name).watch([], { fullDocument: 'updateLookup' });
-        stream.on('change', (change) => {
-          const actionMap = { insert: 'create', update: 'update', replace: 'update', delete: 'delete' };
-          const action = actionMap[change.operationType];
-          if (!action) return;
-          if (action === 'delete') {
-            emit({ collection: name, action, record: { id: change.documentKey?._id?.toString?.() } });
-            return;
-          }
-          const record = withoutMongoId(change.fullDocument);
-          if (record) emit({ collection: name, action, record });
-        });
-        stream.on('error', (err) => {
-          console.warn(`[db] MongoDB change stream unavailable for ${name}:`, err.message);
-        });
-        watchers.push(stream);
-      } catch (err) {
-        console.warn(`[db] MongoDB change stream unavailable for ${name}:`, err.message);
-      }
+    const watched = new Set(watchNames);
+    // One database-level change stream instead of one per collection. Each change stream pins a
+    // pooled connection with a long-running getMore; ~50 streams against maxPoolSize 10 starved
+    // normal queries, so every API call waited ~4s for a free connection.
+    try {
+      const stream = mongo.watch(
+        [{ $match: { 'ns.coll': { $in: watchNames } } }],
+        { fullDocument: 'updateLookup' }
+      );
+      stream.on('change', (change) => {
+        const name = change.ns?.coll;
+        if (!name || !watched.has(name)) return;
+        const actionMap = { insert: 'create', update: 'update', replace: 'update', delete: 'delete' };
+        const action = actionMap[change.operationType];
+        if (!action) return;
+        if (action === 'delete') {
+          emit({ collection: name, action, record: { id: change.documentKey?._id?.toString?.() } });
+          return;
+        }
+        const record = withoutMongoId(change.fullDocument);
+        if (record) emit({ collection: name, action, record });
+      });
+      stream.on('error', (err) => {
+        console.warn('[db] MongoDB change stream unavailable:', err.message);
+      });
+      watchers.push(stream);
+    } catch (err) {
+      console.warn('[db] MongoDB change stream unavailable:', err.message);
     }
   }
 
@@ -306,7 +314,8 @@ export function createDb(onChange) {
       client = new MongoClient(url, {
         maxPoolSize: 10,
         serverSelectionTimeoutMS: 10000,
-        tls: true,
+        // Atlas (mongodb+srv) always needs TLS; plain mongodb:// URLs (local/dev) follow their own options.
+        ...(url.startsWith('mongodb+srv://') ? { tls: true } : {}),
         retryWrites: true,
       });
       await client.connect();
@@ -599,10 +608,15 @@ export function createDb(onChange) {
   async function counts() {
     const result = {};
     if (mode === 'mongodb') {
-      for (const name of COLLECTIONS) {
-        result[name] = await collection(name).estimatedDocumentCount();
-      }
-      result.users = await collection('users').estimatedDocumentCount();
+      // Count collections in parallel: one round trip per collection in sequence made
+      // /api/health, /api/stats and /api/bootstrap take minutes on a slow Atlas link.
+      const names = [...COLLECTIONS, 'users'];
+      const values = await Promise.all(
+        names.map((name) => collection(name).estimatedDocumentCount({ maxTimeMS: 5000 }).catch(() => null))
+      );
+      names.forEach((name, i) => {
+        result[name] = values[i];
+      });
       return result;
     }
     for (const name of COLLECTIONS) {

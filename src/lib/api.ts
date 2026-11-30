@@ -149,7 +149,9 @@ async function request<T>(path: string, options: RequestInit = {}, retry = true)
     try {
       data = text ? JSON.parse(text) : {};
     } catch {
-      data = { error: text || 'Unexpected response' };
+      // Non-JSON bodies (proxy/WAF error pages, cold-start HTML) must never be shown raw to users.
+      const looksLikeHtml = /^\s*</.test(text);
+      data = { error: looksLikeHtml || !text ? `The server could not process this request (${res.status}). Please try again.` : text.slice(0, 200) };
     }
     if (!res.ok) {
       if (res.status === 401 && retry && !path.includes('/auth/login') && !path.includes('/auth/register') && !path.includes('/auth/refresh')) {
@@ -206,7 +208,7 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  refresh: () => refreshAccessToken() as Promise<{ token: string; user: any }>,
+  refresh: () => refreshAccessToken() as Promise<{ token: string; user: any; rememberMe?: boolean }>,
   logout: () =>
     request<{ ok: boolean }>('/api/auth/logout', {
       method: 'POST',

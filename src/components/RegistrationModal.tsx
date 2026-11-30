@@ -679,8 +679,9 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
         mobileOtpToken,
         mobileOtpPurpose: 'registration',
       });
-      const patientId = res.patientId || res.user.patientId || `AV-PAT-2026-${Math.floor(10000 + Math.random() * 90000)}`;
-      const referenceNo = res.referenceNo || `AV-REG-${Math.floor(100000 + Math.random() * 900000)}`;
+      // Show only identifiers the server actually issued; never invent IDs on the client.
+      const patientId = res.patientId || res.user?.patientId || 'Pending';
+      const referenceNo = res.referenceNo || patientId;
 
       const result = {
         patientId,

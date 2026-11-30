@@ -11,10 +11,12 @@
     "dev:web": "vite --port=3000 --host=0.0.0.0",
     "server": "node --watch server/index.js",
     "db:check": "node server/check-db.js",
-    "build": "vite build",
+    "build": "vite build && node scripts/copy-static-assets.mjs",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "test:api": "node --test server/tests/*.test.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

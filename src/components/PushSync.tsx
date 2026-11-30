@@ -1,6 +1,5 @@
-import { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { useRef } from 'react';
 import { enableWebPush, rememberShownNotification, showDeviceNotification, syncPushSubscription } from '../lib/push';
 import { useLiveData } from '../context/LiveDataContext';
 

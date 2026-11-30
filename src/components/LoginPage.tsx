@@ -36,6 +36,10 @@ import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import { MOBILE_OTP_ENABLED } from '../lib/featureFlags';
 
+// Demo accounts must never be advertised on the production site. Enable only for local dev
+// or an explicit demo build (VITE_SHOW_DEMO_LOGINS=true).
+const SHOW_DEMO_LOGINS = import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_LOGINS === 'true';
+
 interface LoginPageProps {
   onBackToHome: () => void;
   onOpenModal: (modal: ActiveModal) => void;
@@ -442,6 +446,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               </div>
 
               {/* Quick 1-Click Demo Credentials Helper */}
+              {SHOW_DEMO_LOGINS && (
               <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
                 <div className="flex items-center justify-between text-[11px] font-bold text-slate-600">
                   <span className="flex items-center gap-1.5">
@@ -578,6 +583,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   </button>
                 </div>
               </div>
+              )}
 
               <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 flex flex-col sm:flex-row sm:items-center gap-3">
                 <div className="flex-1 min-w-0">

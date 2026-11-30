@@ -63,15 +63,29 @@ NODE_ENV=production
 NODE_VERSION=22
 ```
 
-## Demo Logins
+## Demo Logins (local development only)
+
+These accounts are created by the seed script **only on an empty database** and are meant for local testing.
+The login page shows the quick-fill buttons only in `npm run dev` or when `VITE_SHOW_DEMO_LOGINS=true`.
+**If any of these accounts exist in a production database, change their passwords or delete them.**
 
 | Role | Identifier | Password |
 | --- | --- | --- |
-| Patient | `9876543210` | `patient123` |
+| Patient | `ramesh.kumar@example.com` (or `8367253903`) | `patient123` |
 | Doctor | `dr.raviteja@ayudhvikas.org` | `doctor123` |
 | Hospital | `kims@ayudhvikas.org` | `hospital123` |
 | Marketing | `marketing@ayudhvikasfoundation.org` | `marketing123` |
+| Lab | `lab@ayudhvikas.org` | `lab123` |
+| Ambulance | `ambulance@ayudhvikas.org` | `ambulance123` |
 | Super Admin | `admin@ayudhvikasfoundation.org` | `admin123` |
+
+## Checks
+
+```bash
+npm run typecheck   # tsc --noEmit
+npm run build       # vite build + copies src/assets into dist for Vercel
+npm run test:api    # API security regression tests (starts a throwaway local API)
+```
 
 ## What Is Live
 
