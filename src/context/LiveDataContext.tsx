@@ -133,6 +133,8 @@ export const LiveDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const streamRef = useRef<EventSource | null>(null);
+  const tokenRef = useRef<string | null | undefined>(token);
+  tokenRef.current = token;
 
   const applyChange = useCallback((collection: string, action: string, record: any) => {
     if (!(collection in EMPTY)) return;
@@ -156,6 +158,8 @@ export const LiveDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           if (name === 'hospitals') return [name, boot.hospitals] as const;
           if (name === 'doctors') return [name, boot.doctors] as const;
           if (name === 'health_camps') return [name, boot.health_camps] as const;
+          // Guests can only read public collections; skip requests that would just return 401.
+          if (!tokenRef.current) return [name, EMPTY[name]] as const;
           try {
             const res = await api.list(name);
             return [name, res.items || []] as const;
@@ -187,7 +191,10 @@ export const LiveDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
     const connect = () => {
       if (closed) return;
-      const source = new EventSource(apiUrl('/api/stream'));
+      // EventSource cannot send headers, so the access token goes in the query string.
+      // The server only streams records this user is allowed to read.
+      const streamPath = token ? `/api/stream?token=${encodeURIComponent(token)}` : '/api/stream';
+      const source = new EventSource(apiUrl(streamPath));
       streamRef.current = source;
       source.onopen = () => setConnected(true);
       source.onerror = () => {
@@ -222,7 +229,7 @@ export const LiveDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       if (retry) clearTimeout(retry);
       streamRef.current?.close();
     };
-  }, [applyChange]);
+  }, [applyChange, token]);
 
   const create = useCallback(async (collection: CollectionName, payload: any) => {
     const res = await api.create(collection, payload);
