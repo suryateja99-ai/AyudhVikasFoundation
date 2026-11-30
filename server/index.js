@@ -48,6 +48,66 @@ const OTP_SECRET = process.env.OTP_SECRET || process.env.JWT_SECRET || (isProduc
 const MOBILE_OTP_ENABLED = String(process.env.MOBILE_OTP_ENABLED || '').toLowerCase() === 'true';
 
 const app = express();
+
+// Express 4 does not catch rejected promises from async handlers; an unhandled
+// rejection leaves the request hanging until the client times out. Wrap every
+// route handler so failures reach the JSON error handler instead.
+function wrapAsyncHandler(fn) {
+  if (typeof fn !== 'function' || fn.length >= 4) return fn;
+  return function wrappedHandler(req, res, next) {
+    try {
+      const out = fn.call(this, req, res, next);
+      if (out && typeof out.catch === 'function') out.catch(next);
+      return out;
+    } catch (err) {
+      return next(err);
+    }
+  };
+}
+for (const method of ['get', 'post', 'patch', 'put', 'delete', 'all']) {
+  const original = app[method].bind(app);
+  app[method] = (routePath, ...handlers) => {
+    if (method === 'get' && handlers.length === 0) return original(routePath);
+    return original(routePath, ...handlers.map(wrapAsyncHandler));
+  };
+}
+
+// Fields a client must never be able to set on its own account or on records it creates.
+const PRIVILEGED_USER_FIELDS = [
+  'id', '_id', 'role', 'roles', 'primaryRole', 'password', 'password_hash', 'passwordHash',
+  'patientId', 'doctorId', 'hospitalId', 'labId', 'ambulanceId', 'userId',
+  'emailVerified', 'verificationToken', 'verificationTokenExpiry', 'status', 'verificationStatus',
+  'approvedAt', 'approvedBy', 'createdAt', 'updatedAt', 'data',
+];
+const APPROVAL_LIKE_STATUSES = new Set(['approved', 'confirmed', 'accepted', 'verified', 'completed', 'authorized', 'authorised', 'paid']);
+const SELF_REGISTER_ROLES = new Set(['patient', 'doctor', 'hospital', 'marketing', 'ambulance', 'lab', 'volunteer', 'social_organizer']);
+// Collections that only specific roles may create through the generic records API.
+const CREATE_ROLE_RULES = {
+  doctors: ['hospital', 'admin'],
+  hospitals: ['admin'],
+  health_camps: ['admin'],
+  notifications: ['admin'],
+  wallet_txns: ['admin'],
+  leads: ['marketing', 'admin'],
+  subscription_plans: ['admin'],
+  doctor_hospital_assignments: ['hospital', 'admin'],
+  doctor_verification_actions: ['admin'],
+  hospital_verification_actions: ['admin'],
+  auth_sessions: ['admin'],
+  audit_logs: ['admin'],
+  mobile_otps: ['admin'],
+  trusted_devices: ['admin'],
+  push_subscriptions: ['admin'],
+};
+// Security bookkeeping collections are never exposed through the generic records API to non-admins.
+const INTERNAL_COLLECTIONS = new Set(['auth_sessions', 'audit_logs', 'mobile_otps', 'trusted_devices', 'push_subscriptions']);
+// Marketing staff work these CRM queues across the whole organisation.
+const MARKETING_READ_COLLECTIONS = new Set(['leads', 'callbacks', 'enquiries', 'partnerships', 'memberships', 'camp_registrations']);
+function omitKeys(obj, keys) {
+  const out = { ...(obj || {}) };
+  for (const key of keys) delete out[key];
+  return out;
+}
 const server = http.createServer(app);
 const sseClients = new Set();
 const AUTHORIZED_SESSION_STATUSES = new Set([
@@ -439,6 +499,8 @@ async function issueAuthResponse(req, res, user, existingSessionIdOrOpts = '') {
 }
 
 function broadcast(event) {
+  const collection = event.collection;
+  const record = event.record || event.data;
   const payload = `data: ${JSON.stringify({
     event: event.event || 'update',
     collection: event.collection,
@@ -450,6 +512,9 @@ function broadcast(event) {
     ...event,
   })}\n\n`;
   for (const res of sseClients) {
+    // Only stream a record to clients that could read it through the records API.
+    const user = res.locals?.sseUser || null;
+    if (!canReadRecord(user, collection, record)) continue;
     try {
       res.write(payload);
     } catch {
@@ -473,6 +538,50 @@ function userData(user) {
 function isVerifiedProvider(record) {
   const status = String(record?.verificationStatus || record?.status || 'VERIFIED').toUpperCase();
   return status !== 'PENDING_VERIFICATION' && status !== 'REJECTED' && status !== 'PENDING';
+}
+
+// Single read-permission check shared by the records API and the live event stream.
+function canReadRecord(user, collection, record) {
+  if (!record) return false;
+  if (PUBLIC_READ_COLLECTIONS.includes(collection)) {
+    if ((collection === 'doctors' || collection === 'hospitals') && !userHasRole(user, 'admin')) {
+      return isVerifiedProvider(record);
+    }
+    return true;
+  }
+  if (!user) return false;
+  if (userHasRole(user, 'admin')) return true;
+  if (INTERNAL_COLLECTIONS.has(collection) || FUND360_COLLECTIONS.has(collection)) return false;
+  if (collection === 'notifications') return record.userId === user.id;
+  if (canModifyRecord(user, collection, record)) return true;
+  if (record.userId && record.userId === user.id) return true;
+  if (userHasRole(user, 'marketing') && MARKETING_READ_COLLECTIONS.has(collection)) return true;
+  return false;
+}
+
+async function resolveUserFromToken(token) {
+  const payload = verifyToken(token);
+  if (payload.sid) {
+    const session = await db.get('auth_sessions', payload.sid);
+    if (
+      !session ||
+      session.revokedAt ||
+      String(session.userId) !== String(payload.id) ||
+      (session.expiresAt && new Date(session.expiresAt) <= new Date())
+    ) {
+      throw new Error('Session expired');
+    }
+  }
+  const user = db ? await db.getUser(payload.id) : null;
+  return user
+    ? {
+        ...payload,
+        ...user,
+        data: userData(user),
+        roles: user.roles || payload.roles || [user.role || payload.role],
+        primaryRole: user.primaryRole || user.role || payload.primaryRole || payload.role,
+      }
+    : payload;
 }
 
 async function authOptional(req, _res, next) {
@@ -1287,8 +1396,18 @@ async function createPrescriptionReminders(prescription, actor, session) {
   return created;
 }
 
+function withTimeout(promise, ms, fallback) {
+  let timer;
+  return Promise.race([
+    promise.catch(() => fallback),
+    new Promise((resolve) => {
+      timer = setTimeout(() => resolve(fallback), ms);
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
+
 app.get('/api/health', async (_req, res) => {
-  const counts = db ? await db.counts() : {};
+  const counts = db ? await withTimeout(db.counts(), 5000, { error: 'counts unavailable' }) : {};
   const status = db ? db.status() : { mode: 'starting', mongodb: false, configured: false };
   res.json({
     ok: true,
@@ -1688,9 +1807,15 @@ app.post('/api/auth/login', async (req, res) => {
 app.post('/api/auth/register', async (req, res) => {
   try {
     const body = req.body || {};
-    const roles = Array.isArray(body.roles) && body.roles.length ? body.roles : [body.role || 'patient'];
-    const primaryRole = body.primaryRole || roles[0];
-    const role = primaryRole;
+    const requestedRole = String(
+      body.primaryRole || body.role || (Array.isArray(body.roles) && body.roles[0]) || 'patient'
+    ).trim();
+    if (!SELF_REGISTER_ROLES.has(requestedRole)) {
+      return res.status(400).json({ error: 'This role cannot be registered from the public form.' });
+    }
+    const role = requestedRole;
+    const roles = [role];
+    const primaryRole = role;
     const schema = schemaForRole(role);
     const { valid, error } = validate(schema, body);
     if (!valid) return res.status(400).json({ error });
@@ -1706,8 +1831,9 @@ app.post('/api/auth/register', async (req, res) => {
       otpToken: _omitOtpToken,
       mobileOtpPurpose: _omitMobileOtpPurpose,
       otp: _omitOtp,
-      ...safeBody
+      ...rawSafeBody
     } = body;
+    const safeBody = omitKeys(rawSafeBody, PRIVILEGED_USER_FIELDS);
     let verifiedMobileOtp = null;
 
     if (phone) {
@@ -1750,7 +1876,7 @@ app.post('/api/auth/register', async (req, res) => {
       }
     }
 
-    const patientId = body.patientId || (role === 'patient' ? `AVP${Math.floor(100000 + Math.random() * 900000)}` : undefined);
+    const patientId = (role === 'patient' ? `AVP${Math.floor(100000 + Math.random() * 900000)}` : undefined);
     const doctorId = role === 'doctor' ? makeId('DOC') : undefined;
     const hospitalId = role === 'hospital' ? makeId('HOSP') : undefined;
     const labId = role === 'lab' ? makeId('LAB') : undefined;
@@ -1987,14 +2113,20 @@ app.get('/api/auth/me', async (req, res) => {
 });
 
 app.patch('/api/auth/me', authRequired, async (req, res) => {
-  const patch = { ...(req.body || {}) };
-  if (patch.password || patch.password_hash) {
+  const body = req.body || {};
+  if (body.password || body.password_hash || body.passwordHash) {
     return res.status(400).json({ error: 'Use the password reset/change-password flow to update passwords.' });
   }
-  if (patch.primaryRole && !userRolesOf(req.user).includes(patch.primaryRole) && !userHasRole(req.user, 'admin')) {
+  const requestedPrimaryRole = body.primaryRole;
+  if (requestedPrimaryRole && !userRolesOf(req.user).includes(requestedPrimaryRole)) {
     return res.status(403).json({ error: 'You do not have that role.' });
   }
-  if (patch.primaryRole) patch.role = patch.primaryRole;
+  // Users may edit their own profile fields, never their roles, ids or verification state.
+  const patch = omitKeys(body, PRIVILEGED_USER_FIELDS);
+  if (requestedPrimaryRole) {
+    patch.primaryRole = requestedPrimaryRole;
+    patch.role = requestedPrimaryRole;
+  }
   const user = await db.updateUser(req.user.id, patch);
   if (user?.patientId) {
     const existing = await db.get('patients', user.patientId);
@@ -2003,7 +2135,7 @@ app.patch('/api/auth/me', authRequired, async (req, res) => {
         fullName: user.name,
         phone: user.phone,
         email: user.email,
-        ...req.body,
+        ...omitKeys(body, PRIVILEGED_USER_FIELDS),
       });
     }
   }
@@ -2035,7 +2167,7 @@ app.get('/api/bootstrap', async (req, res) => {
     db.list('hospitals'),
     db.list('doctors'),
     db.list('health_camps'),
-    db.counts(),
+    withTimeout(db.counts(), 5000, {}),
   ]);
   const isAdmin = req.user && userHasRole(req.user, 'admin');
   res.json({
@@ -2049,7 +2181,7 @@ app.get('/api/bootstrap', async (req, res) => {
 });
 
 app.get('/api/stats', async (_req, res) => {
-  res.json({ mode: db.mode(), mongodb: db.mongoReady(), ...(await db.counts()) });
+  res.json({ mode: db.mode(), mongodb: db.mongoReady(), ...(await withTimeout(db.counts(), 5000, {})) });
 });
 
 app.all('/api/auth/refresh', async (req, res) => {
@@ -3698,6 +3830,9 @@ app.get('/api/records/:collection', async (req, res) => {
   }
   const publicRead = PUBLIC_READ_COLLECTIONS.includes(collection);
   if (!publicRead && !req.user) return res.status(401).json({ error: 'Authentication required' });
+  if (INTERNAL_COLLECTIONS.has(collection) && !userHasRole(req.user, 'admin')) {
+    return res.status(403).json({ error: 'Admin access is required.' });
+  }
 
   const { page, limit, ...filter } = req.query;
   let items;
@@ -3728,6 +3863,23 @@ app.get('/api/records/:collection', async (req, res) => {
     const pid = req.user.patientId || req.user.data?.patientId;
     items = items.filter((p) => p.id === pid || p.patientId === pid);
   }
+  if (collection === 'patients' && userHasRole(req.user, 'hospital') && !userHasRole(req.user, ['admin', 'doctor'])) {
+    const hospitalId = req.user.hospitalId || req.user.data?.hospitalId;
+    const [appts, visits] = await Promise.all([
+      db.list('appointments', { hospitalId }),
+      db.list('visit_requests', { hospitalId }),
+    ]);
+    const ids = new Set([...appts, ...visits].map((a) => a.patientId).filter(Boolean));
+    items = items.filter((p) => ids.has(p.id) || ids.has(p.patientId));
+  }
+  // Final guard: non-admins only receive records they are allowed to read. Doctor/hospital
+  // patient lists and the scoped medical collections are already filtered above.
+  const preScoped =
+    SENSITIVE_COLLECTIONS.has(collection) ||
+    (collection === 'patients' && userHasRole(req.user, ['doctor', 'hospital']));
+  if (req.user && !publicRead && !preScoped && !userHasRole(req.user, 'admin')) {
+    items = items.filter((item) => canReadRecord(req.user, collection, item));
+  }
 
   const paged = paginate(items, req.query);
   res.json({ items: paged.items, total: paged.total, page: paged.page });
@@ -3741,6 +3893,9 @@ app.get('/api/records/:collection/:id', async (req, res) => {
   }
   const publicRead = PUBLIC_READ_COLLECTIONS.includes(collection);
   if (!publicRead && !req.user) return res.status(401).json({ error: 'Authentication required' });
+  if (INTERNAL_COLLECTIONS.has(collection) && !userHasRole(req.user, 'admin')) {
+    return res.status(403).json({ error: 'Admin access is required.' });
+  }
   const item = await db.get(collection, id);
   if (!item) return res.status(404).json({ error: 'Not found' });
   if (SENSITIVE_COLLECTIONS.has(collection)) {
@@ -3749,7 +3904,13 @@ app.get('/api/records/:collection/:id', async (req, res) => {
     if (!visible.some((record) => record.id === item.id)) {
       return res.status(403).json({ error: 'You are not allowed to view this medical record.' });
     }
-  } else if (!publicRead && !canModifyRecord(req.user, collection, item) && !userHasRole(req.user, ['doctor', 'hospital', 'marketing', 'admin'])) {
+  } else if (publicRead && !canReadRecord(req.user, collection, item)) {
+    return res.status(404).json({ error: 'Not found' });
+  } else if (
+    !publicRead &&
+    !canReadRecord(req.user, collection, item) &&
+    !(collection === 'patients' && userHasRole(req.user, ['doctor', 'hospital', 'lab']))
+  ) {
     return res.status(403).json({ error: 'Cannot access this record' });
   }
   res.json({ item });
@@ -3764,6 +3925,10 @@ app.post('/api/records/:collection', async (req, res) => {
   const publicCreate = PUBLIC_CREATE_COLLECTIONS.includes(collection);
   if (!publicCreate && !req.user) return res.status(401).json({ error: 'Authentication required' });
 
+  const allowedCreators = CREATE_ROLE_RULES[collection];
+  if (allowedCreators && !userHasRole(req.user, allowedCreators)) {
+    return res.status(403).json({ error: 'You are not allowed to create this record.' });
+  }
   if (collection === 'visit_requests' && req.user && !userHasRole(req.user, ['patient', 'admin'])) {
     return res.status(403).json({ error: 'Only patients can create visit requests' });
   }
@@ -3775,6 +3940,23 @@ app.post('/api/records/:collection', async (req, res) => {
   }
 
   const payload = { ...(req.body || {}) };
+  const isAdminCreator = userHasRole(req.user, 'admin');
+  const isStaffCreator = userHasRole(req.user, ['admin', 'doctor', 'hospital', 'lab', 'ambulance', 'marketing']);
+  if (!isAdminCreator) {
+    // Clients may not stamp ownership/approval metadata themselves.
+    for (const key of ['createdBy', 'createdByRole', 'verificationStatus', 'authorizedAt', 'approvedAt', 'approvedBy', '_id']) {
+      delete payload[key];
+    }
+  }
+  if (!isStaffCreator && payload.status && APPROVAL_LIKE_STATUSES.has(String(payload.status).trim().toLowerCase())) {
+    payload.status = 'Pending';
+  }
+  if (payload.id) {
+    // A client-supplied id must never replace or shadow an existing record.
+    const clash = await db.get(collection, String(payload.id));
+    if (clash) return res.status(409).json({ error: 'A record with this id already exists.' });
+    payload.id = String(payload.id);
+  }
   if (!payload.id) {
     const prefixes = {
       hospitals: 'HOSP',
@@ -4031,6 +4213,9 @@ app.patch('/api/records/:collection/:id', authRequired, async (req, res) => {
   if (FUND360_COLLECTIONS.has(collection) && !userHasRole(req.user, 'admin')) {
     return res.status(403).json({ error: 'Use the FUND 365 API for programme records.' });
   }
+  if (INTERNAL_COLLECTIONS.has(collection) && !userHasRole(req.user, 'admin')) {
+    return res.status(403).json({ error: 'Admin access is required.' });
+  }
   const patch = { ...(req.body || {}) };
   if (['visit_requests', 'appointments'].includes(collection) && isAuthorizedStatus(patch.status)) {
     patch.authorizedAt = patch.authorizedAt || formatDateTime();
@@ -4113,6 +4298,9 @@ app.delete('/api/records/:collection/:id', authRequired, async (req, res) => {
 
 app.get('/api/patients/lookup', async (req, res) => {
   if (!req.user) return res.status(401).json({ error: 'Authentication required' });
+  if (!userHasRole(req.user, ['doctor', 'hospital', 'lab', 'admin'])) {
+    return res.status(403).json({ error: 'Only care providers can look up patients.' });
+  }
   const q = String(req.query.q || req.query.memberId || req.query.phone || '').trim();
   if (!q) return res.status(400).json({ error: 'Lookup query required' });
   const patients = await db.list('patients');
@@ -4132,7 +4320,17 @@ app.get('/api/patients/lookup', async (req, res) => {
   res.json({ item: match });
 });
 
-function sseHandler(req, res) {
+async function sseHandler(req, res) {
+  let sseUser = req.user || null;
+  const queryToken = typeof req.query.token === 'string' ? req.query.token : '';
+  if (!sseUser && queryToken) {
+    try {
+      sseUser = await resolveUserFromToken(queryToken);
+    } catch {
+      sseUser = null;
+    }
+  }
+  res.locals.sseUser = sseUser;
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
@@ -4207,7 +4405,17 @@ function proxyToVite(req, res) {
 app.use((req, res, next) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') return next();
   if (req.path.startsWith('/api')) return next();
+  // Outside `npm run dev`, serve the built SPA for deep links (e.g. /login) instead of
+  // proxying to a Vite dev server that may not be running.
+  if (process.env.AYUDH_DEV_PROXY !== '1' && sendIndex(res)) return;
   proxyToVite(req, res);
+});
+
+// Catch-all for errors forwarded by wrapAsyncHandler so requests never hang.
+app.use((err, req, res, _next) => {
+  console.error('[api] Unhandled error on', req.method, req.path, err);
+  if (res.headersSent) return;
+  res.status(err?.status || 500).json({ error: 'Something went wrong. Please try again.' });
 });
 
 async function ensureDemoLabAccount() {
@@ -4263,7 +4471,10 @@ async function start() {
   });
   await db.connect();
   await seedDatabase(db, async (plain) => hashPassword(plain));
-  await ensureDemoLabAccount();
+  // Demo accounts with published passwords are for local/dev only unless explicitly requested.
+  if (process.env.NODE_ENV !== 'production' || process.env.SEED_DEMO_ACCOUNTS === 'true') {
+    await ensureDemoLabAccount();
+  }
   try {
     await migrateToNewSchema(db);
   } catch (err) {

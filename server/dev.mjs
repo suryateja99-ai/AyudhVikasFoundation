@@ -1,5 +1,8 @@
 import { spawn } from 'child_process';
 
+// Tell the API to proxy page requests to the Vite dev server instead of serving dist/.
+process.env.AYUDH_DEV_PROXY = '1';
+
 function run(label, cmd, args) {
   const child = spawn(cmd, args, { stdio: 'inherit', shell: false });
   child.on('exit', (code) => {
