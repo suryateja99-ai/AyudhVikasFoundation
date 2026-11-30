@@ -288,6 +288,7 @@ export const WidgetsSection: React.FC<WidgetsSectionProps> = ({ onOpenModal, onS
                 <div className="flex items-center justify-between w-full mt-3 pt-2 border-t border-slate-100">
                   <button
                     onClick={prevHospital}
+                    aria-label="Previous hospital"
                     className="p-1 rounded bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-800 transition-colors"
                   >
                     <ChevronLeft className="w-4 h-4" />
@@ -297,6 +298,7 @@ export const WidgetsSection: React.FC<WidgetsSectionProps> = ({ onOpenModal, onS
                   </span>
                   <button
                     onClick={nextHospital}
+                    aria-label="Next hospital"
                     className="p-1 rounded bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-800 transition-colors"
                   >
                     <ChevronRight className="w-4 h-4" />

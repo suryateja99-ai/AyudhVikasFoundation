@@ -11,7 +11,7 @@ import {
   Stethoscope,
   Users,
 } from 'lucide-react';
-import ecosystemHeroImage from '../assets/images/ayudh-ecosystem-hero.png';
+import ecosystemHeroImage from '../assets/images/ayudh-ecosystem-hero.jpg';
 import purposeCareImage from '../assets/images/discover-purpose-care.jpg';
 import visionMissionImage from '../assets/images/discover-vision-mission.jpg';
 import sathyaSaiBabaImage from '../assets/images/sathya-sai-baba.jpg';

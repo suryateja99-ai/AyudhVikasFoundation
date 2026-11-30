@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /patient/
+Disallow: /doctor/
+Disallow: /hospital/
+Disallow: /marketing/
+Disallow: /lab/
+Disallow: /ambulance/

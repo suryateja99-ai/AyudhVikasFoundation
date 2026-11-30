@@ -28,6 +28,7 @@ export const InsurancePartners: React.FC = () => {
           
           <button
             onClick={prev}
+            aria-label="Previous insurance partners"
             className="p-1.5 rounded-full bg-white shadow-md border border-slate-200 text-slate-700 hover:text-emerald-700 hover:border-emerald-500 z-10 transition-colors"
           >
             <ChevronLeft className="w-5 h-5" />
@@ -49,6 +50,7 @@ export const InsurancePartners: React.FC = () => {
 
           <button
             onClick={next}
+            aria-label="Next insurance partners"
             className="p-1.5 rounded-full bg-white shadow-md border border-slate-200 text-slate-700 hover:text-emerald-700 hover:border-emerald-500 z-10 transition-colors"
           >
             <ChevronRight className="w-5 h-5" />

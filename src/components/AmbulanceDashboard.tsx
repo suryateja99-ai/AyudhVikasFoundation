@@ -274,7 +274,7 @@ export const AmbulanceDashboard: React.FC<AmbulanceDashboardProps> = ({ onLogout
     reader.readAsDataURL(file);
   };
 
-  const BookingCard = ({ booking, mode }: { booking: any; mode: 'request' | 'active' | 'history' }) => (
+  const BookingCard = ({ booking, mode }: { booking: any; mode: 'request' | 'active' | 'history'; key?: string | number }) => (
     <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm hover:border-emerald-300 hover:shadow-md transition-all">
       <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3">
         <div className="min-w-0">

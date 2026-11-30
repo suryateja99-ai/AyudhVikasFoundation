@@ -70,6 +70,7 @@ export const SearchSection: React.FC<SearchSectionProps> = ({ onSearchSubmit, on
           <div className="relative">
             <select
               value={lookingFor}
+              aria-label="I am looking for"
               onChange={(e) => setLookingFor(e.target.value)}
               className="w-full bg-white text-slate-800 text-xs font-semibold px-3 py-2.5 rounded border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 appearance-none cursor-pointer"
             >
@@ -90,6 +91,7 @@ export const SearchSection: React.FC<SearchSectionProps> = ({ onSearchSubmit, on
           <div className="relative">
             <select
               value={speciality}
+              aria-label="Speciality or service"
               onChange={(e) => setSpeciality(e.target.value)}
               className="w-full bg-white text-slate-800 text-xs font-semibold px-3 py-2.5 rounded border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 appearance-none cursor-pointer"
             >
@@ -107,6 +109,7 @@ export const SearchSection: React.FC<SearchSectionProps> = ({ onSearchSubmit, on
           <div className="relative">
             <select
               value={district}
+              aria-label="District"
               onChange={(e) => {
                 setDistrict(e.target.value);
                 setLocation('');
@@ -127,6 +130,7 @@ export const SearchSection: React.FC<SearchSectionProps> = ({ onSearchSubmit, on
           <div className="relative">
             <select
               value={location}
+              aria-label="Location"
               onChange={(e) => setLocation(e.target.value)}
               className="w-full bg-white text-slate-800 text-xs font-semibold px-3 py-2.5 rounded border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 appearance-none cursor-pointer"
             >

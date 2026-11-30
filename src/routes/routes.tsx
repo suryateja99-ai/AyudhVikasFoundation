@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { TopBar } from '../components/TopBar';
 import { Navbar } from '../components/Navbar';
@@ -12,16 +12,9 @@ import { AboutUs } from '../components/AboutUs';
 import { Footer } from '../components/Footer';
 import { Modals } from '../components/Modals';
 import { LoginPage } from '../components/LoginPage';
-import { PatientDashboard } from '../components/PatientDashboard';
-import { DoctorDashboard } from '../components/DoctorDashboard';
-import { MarketingDashboard } from '../components/MarketingDashboard';
-import { HospitalDashboard } from '../components/HospitalDashboard';
-import { LabDashboard } from '../components/LabDashboard';
-import { AmbulanceDashboard } from '../components/AmbulanceDashboard';
 import { DonationPage } from '../components/DonationPage';
 import { DonatePromoter } from '../components/DonatePromoter';
 import { RoleDonationShell } from '../components/RoleDonationShell';
-import { Fund360Portal } from '../components/Fund360Portal';
 import { Fund365Explore } from '../components/Fund365Explore';
 import { PartnerWithUsPage } from '../components/PartnerWithUsPage';
 import { BookAppointmentPage } from '../components/BookAppointmentPage';
@@ -32,14 +25,29 @@ import { HospitalGuidancePage } from '../components/HospitalGuidancePage';
 import { EmergencySupportPage } from '../components/EmergencySupportPage';
 import { HealthCampsPage } from '../components/HealthCampsPage';
 import { PartnerHospitalsPage } from '../components/PartnerHospitalsPage';
-import { CommunityRoleDashboard } from '../components/CommunityRoleDashboard';
-import { AdminDashboard } from '../components/AdminDashboard';
 import { VerifyEmailPage } from '../components/VerifyEmailPage';
 import { NotFound } from '../components/NotFound';
 import { ActiveModal } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { PrivateRoute } from './PrivateRoute';
 import { patientTabFromPath, PATIENT_TAB_PATHS, roleHome } from '../lib/roleRoutes';
+
+// Role dashboards are large; load them on demand so the public site downloads less JavaScript.
+const PatientDashboard = lazy(() => import('../components/PatientDashboard').then((m) => ({ default: m.PatientDashboard })));
+const DoctorDashboard = lazy(() => import('../components/DoctorDashboard').then((m) => ({ default: m.DoctorDashboard })));
+const MarketingDashboard = lazy(() => import('../components/MarketingDashboard').then((m) => ({ default: m.MarketingDashboard })));
+const HospitalDashboard = lazy(() => import('../components/HospitalDashboard').then((m) => ({ default: m.HospitalDashboard })));
+const LabDashboard = lazy(() => import('../components/LabDashboard').then((m) => ({ default: m.LabDashboard })));
+const AmbulanceDashboard = lazy(() => import('../components/AmbulanceDashboard').then((m) => ({ default: m.AmbulanceDashboard })));
+const Fund360Portal = lazy(() => import('../components/Fund360Portal').then((m) => ({ default: m.Fund360Portal })));
+const CommunityRoleDashboard = lazy(() => import('../components/CommunityRoleDashboard').then((m) => ({ default: m.CommunityRoleDashboard })));
+const AdminDashboard = lazy(() => import('../components/AdminDashboard').then((m) => ({ default: m.AdminDashboard })));
+
+const RouteFallback = () => (
+  <div className="min-h-screen flex items-center justify-center bg-[#f4f7fb] text-slate-500 text-sm" role="status" aria-live="polite">
+    Loading…
+  </div>
+);
 
 const getSavedState = <T,>(key: string, defaultValue: T): T => {
   try {
@@ -485,6 +493,7 @@ export const AppRoutes: React.FC = () => {
   return (
     <>
       <ScrollToTop />
+      <Suspense fallback={<RouteFallback />}>
       <Routes>
         <Route path="/" element={HomePage} />
         <Route path="/register" element={HomePage} />
@@ -651,6 +660,7 @@ export const AppRoutes: React.FC = () => {
 
         <Route path="*" element={<NotFound />} />
       </Routes>
+      </Suspense>
       <DonatePromoter activeModal={activeModal} />
     </>
   );
